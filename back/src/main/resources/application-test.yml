@@ -1,0 +1,17 @@
+spring:
+  datasource:
+    url: ${TEST_MYSQL_URL:jdbc:mysql://localhost:3306/c_study_mate_test?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai}
+    username: ${TEST_MYSQL_USERNAME:root}
+    password: ${TEST_MYSQL_PASSWORD:null}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      initialization-fail-timeout: -1
+  data:
+    redis:
+      host: ${TEST_REDIS_HOST:localhost}
+      port: ${TEST_REDIS_PORT:6379}
+
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true

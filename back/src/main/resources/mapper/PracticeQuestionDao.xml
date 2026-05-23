@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cstudymate.dao.PracticeQuestionDao">
+
+    <insert id="insertBatch">
+        INSERT INTO practice_questions (
+            practice_id,
+            session_id,
+            user_id,
+            topic,
+            difficulty,
+            question_type,
+            stem,
+            options_json,
+            code_snippet,
+            standard_answer,
+            deleted,
+            created_at,
+            updated_at
+        ) VALUES
+        <foreach collection="questions" item="question" separator=",">
+            (
+                #{question.practiceId},
+                #{question.sessionId},
+                #{question.userId},
+                #{question.topic},
+                #{question.difficulty},
+                #{question.questionType},
+                #{question.stem},
+                #{question.optionsJson},
+                #{question.codeSnippet},
+                #{question.standardAnswer},
+                #{question.deleted},
+                #{question.createdAt},
+                #{question.updatedAt}
+            )
+        </foreach>
+    </insert>
+
+</mapper>

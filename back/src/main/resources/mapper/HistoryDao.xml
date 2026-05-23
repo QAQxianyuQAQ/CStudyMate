@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cstudymate.dao.HistoryDao">
+
+    <resultMap id="UnifiedHistoryRecordResultMap" type="com.cstudymate.vo.history.UnifiedHistoryRecordVo">
+        <id column="history_id" property="historyId"/>
+        <result column="history_type" property="type"/>
+        <result column="title" property="title"/>
+        <result column="summary" property="summary"/>
+        <result column="related_id" property="relatedId"/>
+        <result column="metadata_json" property="metadataJson"/>
+        <result column="created_at" property="createdAt"/>
+    </resultMap>
+
+    <sql id="UnifiedHistoryUnion">
+        SELECT
+            CONCAT('CHAT-', ch.id) AS history_id,
+            'CHAT' AS history_type,
+            LEFT(ch.question, 160) AS title,
+            COALESCE(
+                NULLIF(JSON_UNQUOTE(JSON_EXTRACT(ch.answer_json, '$.definition')), ''),
+                LEFT(ch.question, 180),
+                '问答记录'
+            ) AS summary,
+            CAST(ch.id AS CHAR) AS related_id,
+            JSON_OBJECT(
+                'chatId', ch.id,
+                'question', ch.question,
+                'relatedTopic', ch.related_topic,
+                'useRag', ch.use_rag,
+                'fallback', ch.fallback,
+                'answerJson', ch.answer_json,
+                'sourcesJson', ch.sources_json
+            ) AS metadata_json,
+            ch.created_at AS created_at
+        FROM chat_history ch
+        WHERE ch.user_id = #{userId}
+          AND ch.deleted = 0
+        UNION ALL
+        SELECT
+            CONCAT('PRACTICE-', ps.id) AS history_id,
+            'PRACTICE' AS history_type,
+            LEFT(pq.stem, 160) AS title,
+            CONCAT(
+                '知识点：',
+                pq.topic,
+                '，得分：',
+                CAST(ps.score AS CHAR),
+                '，',
+                LEFT(ps.reason, 140)
+            ) AS summary,
+            CAST(ps.id AS CHAR) AS related_id,
+            JSON_OBJECT(
+                'submissionId', ps.id,
+                'practiceId', ps.practice_id,
+                'topic', pq.topic,
+                'difficulty', pq.difficulty,
+                'questionType', pq.question_type,
+                'stem', pq.stem,
+                'answer', ps.answer,
+                'standardAnswer', pq.standard_answer,
+                'score', ps.score,
+                'correct', ps.correct,
+                'reason', ps.reason,
+                'improvement', ps.improvement,
+                'weakPointsJson', ps.weak_points_json
+            ) AS metadata_json,
+            ps.created_at AS created_at
+        FROM practice_submissions ps
+        INNER JOIN practice_questions pq ON ps.practice_id = pq.practice_id
+        WHERE ps.user_id = #{userId}
+          AND ps.deleted = 0
+          AND pq.deleted = 0
+        UNION ALL
+        SELECT
+            CONCAT('PLAN-', sp.id) AS history_id,
+            'PLAN' AS history_type,
+            CONCAT('学习计划 v', sp.version, ' · ', sp.days, ' 天') AS title,
+            sp.summary AS summary,
+            CAST(sp.id AS CHAR) AS related_id,
+            JSON_OBJECT(
+                'planId', sp.id,
+                'version', sp.version,
+                'days', sp.days,
+                'generatedBy', sp.generated_by,
+                'summary', sp.summary,
+                'weakTopicsJson', sp.weak_topics_json,
+                'planJson', sp.plan_json
+            ) AS metadata_json,
+            sp.created_at AS created_at
+        FROM study_plans sp
+        WHERE sp.user_id = #{userId}
+          AND sp.deleted = 0
+    </sql>
+
+    <sql id="UnifiedHistoryWhere">
+        <where>
+            <if test="type != null and type != ''">
+                h.history_type = #{type}
+            </if>
+            <if test="keyword != null and keyword != ''">
+                AND (
+                    h.title LIKE CONCAT('%', #{keyword}, '%')
+                    OR h.summary LIKE CONCAT('%', #{keyword}, '%')
+                )
+            </if>
+            <if test="startDateTime != null">
+                AND h.created_at &gt;= #{startDateTime}
+            </if>
+            <if test="endDateTime != null">
+                AND h.created_at &lt; #{endDateTime}
+            </if>
+        </where>
+    </sql>
+
+    <select id="selectUnifiedHistory" resultMap="UnifiedHistoryRecordResultMap">
+        SELECT
+            h.history_id,
+            h.history_type,
+            h.title,
+            h.summary,
+            h.related_id,
+            h.metadata_json,
+            h.created_at
+        FROM (
+            <include refid="UnifiedHistoryUnion"/>
+        ) h
+        <include refid="UnifiedHistoryWhere"/>
+        ORDER BY h.created_at DESC, h.history_id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="countUnifiedHistory" resultType="long">
+        SELECT COUNT(1)
+        FROM (
+            <include refid="UnifiedHistoryUnion"/>
+        ) h
+        <include refid="UnifiedHistoryWhere"/>
+    </select>
+
+</mapper>

@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cstudymate.dao.PracticeSubmissionDao">
+
+    <resultMap id="PracticeHistoryItemResultMap" type="com.cstudymate.vo.practice.PracticeHistoryItemVo">
+        <id column="submission_id" property="submissionId"/>
+        <result column="practice_id" property="practiceId"/>
+        <result column="topic" property="topic"/>
+        <result column="difficulty" property="difficulty"/>
+        <result column="question_type" property="questionType"/>
+        <result column="stem" property="stem"/>
+        <result column="answer" property="answer"/>
+        <result column="correct" property="correct"/>
+        <result column="score" property="score"/>
+        <result column="reason" property="reason"/>
+        <result column="improvement" property="improvement"/>
+        <result column="submitted_at" property="submittedAt"/>
+    </resultMap>
+
+    <resultMap id="TopicPracticeStatResultMap" type="com.cstudymate.vo.diagnosis.TopicPracticeStatVo">
+        <result column="topic" property="topic"/>
+        <result column="question_count" property="questionCount"/>
+        <result column="correct_count" property="correctCount"/>
+        <result column="wrong_count" property="wrongCount"/>
+        <result column="correct_rate" property="correctRate"/>
+        <result column="updated_at" property="updatedAt"/>
+    </resultMap>
+
+    <resultMap id="DailyTrendResultMap" type="com.cstudymate.common.vo.DailyTrendVo">
+        <result column="date" property="date"/>
+        <result column="question_count" property="questionCount"/>
+        <result column="correct_rate" property="correctRate"/>
+        <result column="study_minutes" property="studyMinutes"/>
+    </resultMap>
+
+    <select id="selectPageByUserId" resultMap="PracticeHistoryItemResultMap">
+        SELECT
+            ps.id AS submission_id,
+            ps.practice_id,
+            pq.topic,
+            pq.difficulty,
+            pq.question_type,
+            pq.stem,
+            ps.answer,
+            ps.correct,
+            ps.score,
+            ps.reason,
+            ps.improvement,
+            ps.created_at AS submitted_at
+        FROM practice_submissions ps
+        INNER JOIN practice_questions pq ON ps.practice_id = pq.practice_id
+        WHERE ps.user_id = #{userId}
+          AND ps.deleted = 0
+          AND pq.deleted = 0
+        ORDER BY ps.created_at DESC, ps.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+    <select id="selectTopicStats" resultMap="TopicPracticeStatResultMap">
+        SELECT
+            pq.topic,
+            COUNT(1) AS question_count,
+            SUM(CASE WHEN ps.correct = 1 THEN 1 ELSE 0 END) AS correct_count,
+            SUM(CASE WHEN ps.correct = 1 THEN 0 ELSE 1 END) AS wrong_count,
+            CASE WHEN COUNT(1) = 0 THEN 0 ELSE SUM(CASE WHEN ps.correct = 1 THEN 1 ELSE 0 END) * 1.0 / COUNT(1) END AS correct_rate,
+            MAX(ps.created_at) AS updated_at
+        FROM practice_submissions ps
+        INNER JOIN practice_questions pq ON ps.practice_id = pq.practice_id
+        WHERE ps.user_id = #{userId}
+          AND ps.deleted = 0
+          AND pq.deleted = 0
+        <if test="topic != null and topic != ''">
+            AND pq.topic = #{topic}
+        </if>
+        GROUP BY pq.topic
+        ORDER BY correct_rate ASC, wrong_count DESC, question_count DESC
+    </select>
+
+    <select id="selectDailyTrend" resultMap="DailyTrendResultMap">
+        SELECT
+            DATE_FORMAT(ps.created_at, '%m-%d') AS date,
+            COUNT(1) AS question_count,
+            CASE WHEN COUNT(1) = 0 THEN 0 ELSE SUM(CASE WHEN ps.correct = 1 THEN 1 ELSE 0 END) * 1.0 / COUNT(1) END AS correct_rate,
+            COUNT(1) * 6 AS study_minutes
+        FROM practice_submissions ps
+        WHERE ps.user_id = #{userId}
+          AND ps.deleted = 0
+          AND ps.created_at >= DATE_SUB(CURDATE(), INTERVAL #{days} DAY)
+        GROUP BY DATE(ps.created_at), DATE_FORMAT(ps.created_at, '%m-%d')
+        ORDER BY DATE(ps.created_at)
+    </select>
+
+</mapper>

@@ -1,0 +1,1562 @@
+openapi: 3.0.3
+info:
+  title: C 语言学伴系统 API
+  description: |
+    面向 Apifox 导入的 OpenAPI 3.0 接口规范。
+    本系统围绕“问答 -> 练习 -> 诊断 -> 计划 -> 历史”的 C 语言学习闭环设计。
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Spring Boot 本地直连
+  - url: http://localhost
+    description: Nginx 联调入口
+tags:
+  - name: Health
+    description: 健康检查
+  - name: Auth
+    description: 登录、刷新令牌、退出登录
+  - name: Dashboard
+    description: 学习总览
+  - name: Chat
+    description: AI 问答
+  - name: Practice
+    description: 练习生成、提交与历史
+  - name: Plan
+    description: 学情诊断与学习计划
+  - name: History
+    description: 统一历史复盘
+security:
+  - bearerAuth: []
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: 健康检查
+      operationId: getHealth
+      security: []
+      responses:
+        "200":
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseHealth"
+              examples:
+                success:
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      status: UP
+                      timestamp: "2026-04-29T10:00:00"
+
+  /api/auth/login:
+    post:
+      tags:
+        - Auth
+      summary: 用户登录
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+            examples:
+              demo:
+                summary: 演示用户
+                value:
+                  username: demo
+                  password: demo123
+                  rememberMe: true
+      responses:
+        "200":
+          description: 登录成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseLogin"
+              examples:
+                success:
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      accessToken: "eyJhbGciOiJIUzI1NiJ9.demo"
+                      refreshToken: refresh-token-demo
+                      tokenType: Bearer
+                      expiresIn: 7200
+                      user:
+                        userId: 1
+                        username: demo
+                        nickname: 演示用户
+                        avatarUrl: ""
+                        roles:
+                          - STUDENT
+
+  /api/auth/refresh:
+    post:
+      tags:
+        - Auth
+      summary: 刷新访问令牌
+      operationId: refreshToken
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefreshTokenRequest"
+            examples:
+              default:
+                value:
+                  refreshToken: refresh-token-demo
+      responses:
+        "200":
+          description: 刷新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseLogin"
+
+  /api/auth/logout:
+    post:
+      tags:
+        - Auth
+      summary: 退出登录
+      operationId: logout
+      responses:
+        "200":
+          description: 退出成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseVoid"
+              examples:
+                success:
+                  value:
+                    code: 0
+                    message: success
+                    data: null
+
+  /api/auth/me:
+    get:
+      tags:
+        - Auth
+      summary: 获取当前用户
+      operationId: getCurrentUser
+      responses:
+        "200":
+          description: 当前用户信息
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseCurrentUser"
+
+  /api/dashboard/overview:
+    get:
+      tags:
+        - Dashboard
+      summary: 获取 Dashboard 学习总览
+      operationId: getDashboardOverview
+      parameters:
+        - name: days
+          in: query
+          required: false
+          description: 趋势统计天数，默认 7 天
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+            default: 7
+      responses:
+        "200":
+          description: Dashboard 数据
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseDashboardOverview"
+              examples:
+                success:
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      stats:
+                        totalQuestions: 18
+                        totalPractices: 42
+                        correctRate: 0.76
+                        studyDays: 6
+                        comprehensiveScore: 82.4
+                      weakPoints:
+                        - topic: 指针
+                          correctRate: 0.45
+                          wrongCount: 6
+                          priority: HIGH
+                      todayTasks:
+                        - taskId: PLAN-TASK-001
+                          title: 完成指针代码阅读题
+                          topic: 指针
+                          difficulty: MEDIUM
+                          targetCount: 5
+                          completedCount: 2
+                          status: IN_PROGRESS
+                      recentActivities:
+                        - type: CHAT
+                          title: 询问指针和数组关系
+                          summary: 已生成结构化讲解
+                          relatedId: "10001"
+                          createdAt: "2026-04-29T10:00:00"
+                      trend:
+                        - date: "2026-04-29"
+                          questionCount: 5
+                          correctRate: 0.8
+                          studyMinutes: 35
+
+  /api/chat:
+    post:
+      tags:
+        - Chat
+      summary: 提交 C 语言问题
+      operationId: createChat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChatRequest"
+            examples:
+              pointer:
+                value:
+                  question: C 语言中指针和数组有什么关系？
+                  useRag: true
+                  relatedTopic: 指针
+      responses:
+        "200":
+          description: 结构化问答结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseChat"
+              examples:
+                success:
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      chatId: 10001
+                      answer:
+                        definition: 数组名在大多数表达式中会转换为首元素地址。
+                        principle: 数组和指针相关，但数组本身不是普通指针变量。
+                        example: "int a[3] = {1, 2, 3}; int *p = a;"
+                        pitfalls:
+                          - sizeof(数组) 与 sizeof(指针) 不同
+                        rawText: null
+                      sources:
+                        - pointer_intro.md
+                      fallback: false
+                      timestamp: "2026-04-29T10:00:00"
+
+  /api/chat/history:
+    get:
+      tags:
+        - Chat
+      summary: 查询问答历史
+      operationId: listChatHistory
+      parameters:
+        - $ref: "#/components/parameters/PageNo"
+        - $ref: "#/components/parameters/PageSize"
+        - name: keyword
+          in: query
+          required: false
+          description: 按问题关键词过滤
+          schema:
+            type: string
+            maxLength: 50
+      responses:
+        "200":
+          description: 问答历史分页
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseChatHistoryPage"
+
+  /api/chat/{chatId}:
+    get:
+      tags:
+        - Chat
+      summary: 查询单条问答详情
+      operationId: getChatDetail
+      parameters:
+        - name: chatId
+          in: path
+          required: true
+          description: 问答记录 ID
+          schema:
+            type: integer
+            format: int64
+      responses:
+        "200":
+          description: 问答详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseChatDetail"
+
+  /api/practice/generate:
+    post:
+      tags:
+        - Practice
+      summary: 生成练习题
+      operationId: generatePractice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PracticeGenerateRequest"
+            examples:
+              pointer:
+                value:
+                  topic: 指针
+                  difficulty: MEDIUM
+                  count: 3
+                  questionTypes:
+                    - CONCEPT
+                    - CODE_READING
+                  useAi: true
+      responses:
+        "200":
+          description: 练习题列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePracticeGenerate"
+              examples:
+                success:
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      sessionId: PRACTICE-SESSION-20260429-0001
+                      topic: 指针
+                      difficulty: MEDIUM
+                      questions:
+                        - practiceId: PRACTICE-20260429-0001
+                          topic: 指针
+                          difficulty: MEDIUM
+                          questionType: CONCEPT
+                          stem: 说明数组名和指针变量的区别。
+                          options: []
+                          codeSnippet: null
+                          createdAt: "2026-04-29T10:10:00"
+
+  /api/practice/submit:
+    post:
+      tags:
+        - Practice
+      summary: 提交练习答案
+      operationId: submitPractice
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PracticeSubmitRequest"
+            examples:
+              answer:
+                value:
+                  practiceId: PRACTICE-20260429-0001
+                  answer: 数组名在表达式中通常会退化为首元素地址，但数组不是指针变量。
+      responses:
+        "200":
+          description: 批改结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePracticeSubmit"
+              examples:
+                success:
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      submissionId: 90001
+                      practiceId: PRACTICE-20260429-0001
+                      isCorrect: true
+                      score: 92
+                      reason: 回答覆盖了数组退化和数组非指针变量两个关键点。
+                      improvement: 可以补充 sizeof 场景下数组和指针的差异。
+                      standardAnswer: 数组名在大多数表达式中会转换为首元素地址，但数组本身拥有固定存储空间。
+                      weakPoints: []
+                      submittedAt: "2026-04-29T10:20:00"
+
+  /api/practice/history:
+    get:
+      tags:
+        - Practice
+      summary: 查询练习历史
+      operationId: listPracticeHistory
+      parameters:
+        - $ref: "#/components/parameters/PageNo"
+        - $ref: "#/components/parameters/PageSize"
+        - name: topic
+          in: query
+          required: false
+          description: 知识点过滤
+          schema:
+            type: string
+        - name: correct
+          in: query
+          required: false
+          description: 是否只看答对或答错
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: 练习历史分页
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePracticeHistoryPage"
+
+  /api/practice/questions/{practiceId}:
+    get:
+      tags:
+        - Practice
+      summary: 查询题目详情
+      operationId: getPracticeQuestion
+      parameters:
+        - name: practiceId
+          in: path
+          required: true
+          description: 练习题唯一编号
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 题目详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePracticeQuestion"
+
+  /api/plan/proficiency:
+    get:
+      tags:
+        - Plan
+      summary: 获取章节熟练度
+      operationId: getProficiency
+      parameters:
+        - name: topic
+          in: query
+          required: false
+          description: 可选知识点过滤
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 熟练度统计
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseProficiency"
+
+  /api/plan/progress:
+    get:
+      tags:
+        - Plan
+      summary: 获取学习进度与薄弱点
+      operationId: getProgress
+      parameters:
+        - name: days
+          in: query
+          required: false
+          description: 趋势统计天数
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 30
+            default: 7
+      responses:
+        "200":
+          description: 学习进度
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseProgress"
+
+  /api/plan/generate:
+    post:
+      tags:
+        - Plan
+      summary: 生成学习计划
+      operationId: generatePlan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlanGenerateRequest"
+            examples:
+              fiveDays:
+                value:
+                  days: 5
+                  focusTopics:
+                    - 指针
+                    - 数组
+                  mode: AI
+      responses:
+        "200":
+          description: 学习计划
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePlan"
+              examples:
+                success:
+                  value:
+                    code: 0
+                    message: success
+                    data:
+                      planId: 70001
+                      version: 3
+                      days: 5
+                      generatedBy: AI
+                      summary: 本计划优先强化指针和数组的基础概念与代码阅读能力。
+                      weakTopics:
+                        - 指针
+                        - 数组
+                      dailyPlans:
+                        - dayIndex: 1
+                          date: "2026-04-29"
+                          title: 指针基础复盘
+                          tasks:
+                            - taskId: PLAN-TASK-001
+                              type: PRACTICE
+                              title: 完成 5 道指针概念题
+                              topic: 指针
+                              difficulty: BASIC
+                              targetCount: 5
+                              estimatedMinutes: 30
+                              completed: false
+                      createdAt: "2026-04-29T10:30:00"
+
+  /api/plan/current:
+    get:
+      tags:
+        - Plan
+      summary: 查询最近学习计划
+      operationId: getCurrentPlan
+      responses:
+        "200":
+          description: 当前计划
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePlan"
+
+  /api/plan/history:
+    get:
+      tags:
+        - Plan
+      summary: 查询学习计划版本历史
+      operationId: listPlanHistory
+      parameters:
+        - $ref: "#/components/parameters/PageNo"
+        - $ref: "#/components/parameters/PageSize"
+      responses:
+        "200":
+          description: 计划历史分页
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponsePlanHistoryPage"
+
+  /api/history:
+    get:
+      tags:
+        - History
+      summary: 查询统一历史记录
+      operationId: listUnifiedHistory
+      parameters:
+        - $ref: "#/components/parameters/PageNo"
+        - $ref: "#/components/parameters/PageSize"
+        - name: type
+          in: query
+          required: false
+          description: 历史类型
+          schema:
+            $ref: "#/components/schemas/HistoryType"
+        - name: startDate
+          in: query
+          required: false
+          description: 开始日期
+          schema:
+            type: string
+            format: date
+        - name: endDate
+          in: query
+          required: false
+          description: 结束日期
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: 聚合历史分页
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiResponseUnifiedHistoryPage"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    PageNo:
+      name: pageNo
+      in: query
+      required: false
+      description: 页码，从 1 开始
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      required: false
+      description: 每页数量
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 10
+
+  schemas:
+    ApiResponseBase:
+      type: object
+      required:
+        - code
+        - message
+      properties:
+        code:
+          type: integer
+          description: 业务状态码，0 表示成功
+          example: 0
+        message:
+          type: string
+          description: 响应消息
+          example: success
+        traceId:
+          type: string
+          nullable: true
+          description: 链路追踪 ID
+
+    ApiResponseVoid:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              type: object
+              nullable: true
+              description: 空数据
+
+    ApiResponseHealth:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/HealthData"
+
+    ApiResponseLogin:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/LoginResponse"
+
+    ApiResponseCurrentUser:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/CurrentUserResponse"
+
+    ApiResponseDashboardOverview:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/DashboardOverviewResponse"
+
+    ApiResponseChat:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/ChatResponse"
+
+    ApiResponseChatDetail:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/ChatHistoryItem"
+
+    ApiResponseChatHistoryPage:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/ChatHistoryPage"
+
+    ApiResponsePracticeGenerate:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/PracticeGenerateResponse"
+
+    ApiResponsePracticeSubmit:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/PracticeSubmitResponse"
+
+    ApiResponsePracticeHistoryPage:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/PracticeHistoryPage"
+
+    ApiResponsePracticeQuestion:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/PracticeQuestion"
+
+    ApiResponseProficiency:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/ProficiencyResponse"
+
+    ApiResponseProgress:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/ProgressResponse"
+
+    ApiResponsePlan:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/PlanResponse"
+
+    ApiResponsePlanHistoryPage:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/PlanHistoryPage"
+
+    ApiResponseUnifiedHistoryPage:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              $ref: "#/components/schemas/UnifiedHistoryPage"
+
+    HealthData:
+      type: object
+      properties:
+        status:
+          type: string
+          example: UP
+        timestamp:
+          type: string
+          format: date-time
+
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: 用户名
+        password:
+          type: string
+          minLength: 1
+          maxLength: 100
+          format: password
+          description: 密码
+        rememberMe:
+          type: boolean
+          default: false
+          description: 是否延长登录有效期
+
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          description: 刷新令牌
+
+    LoginResponse:
+      type: object
+      required:
+        - accessToken
+        - tokenType
+        - expiresIn
+        - user
+      properties:
+        accessToken:
+          type: string
+          description: JWT 访问令牌
+        refreshToken:
+          type: string
+          nullable: true
+          description: 刷新令牌
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          format: int64
+          description: 访问令牌有效期，单位秒
+          example: 7200
+        user:
+          $ref: "#/components/schemas/UserProfile"
+
+    CurrentUserResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/UserProfile"
+
+    UserProfile:
+      type: object
+      required:
+        - userId
+        - username
+        - roles
+      properties:
+        userId:
+          type: integer
+          format: int64
+        username:
+          type: string
+        nickname:
+          type: string
+          nullable: true
+        avatarUrl:
+          type: string
+          nullable: true
+        roles:
+          type: array
+          items:
+            type: string
+          example:
+            - STUDENT
+
+    DashboardOverviewResponse:
+      type: object
+      properties:
+        stats:
+          $ref: "#/components/schemas/DashboardStats"
+        weakPoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeakPoint"
+        todayTasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/TodayTask"
+        recentActivities:
+          type: array
+          items:
+            $ref: "#/components/schemas/RecentActivity"
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyTrend"
+
+    DashboardStats:
+      type: object
+      properties:
+        totalQuestions:
+          type: integer
+          description: 累计提问数
+        totalPractices:
+          type: integer
+          description: 累计练习题数
+        correctRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+          description: 总体正确率
+        studyDays:
+          type: integer
+          description: 学习天数
+        comprehensiveScore:
+          type: number
+          format: double
+          description: 综合评分
+
+    WeakPoint:
+      type: object
+      properties:
+        topic:
+          type: string
+          description: 薄弱知识点
+        correctRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        wrongCount:
+          type: integer
+        priority:
+          type: string
+          enum:
+            - LOW
+            - MEDIUM
+            - HIGH
+
+    TodayTask:
+      type: object
+      properties:
+        taskId:
+          type: string
+        title:
+          type: string
+        topic:
+          type: string
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+        targetCount:
+          type: integer
+        completedCount:
+          type: integer
+        status:
+          type: string
+          enum:
+            - TODO
+            - IN_PROGRESS
+            - DONE
+
+    RecentActivity:
+      type: object
+      properties:
+        type:
+          $ref: "#/components/schemas/HistoryType"
+        title:
+          type: string
+        summary:
+          type: string
+        relatedId:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    DailyTrend:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        questionCount:
+          type: integer
+        correctRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        studyMinutes:
+          type: integer
+
+    ChatRequest:
+      type: object
+      required:
+        - question
+      properties:
+        question:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: C 语言学习问题
+        useRag:
+          type: boolean
+          default: false
+          description: 是否启用课程知识检索
+        relatedTopic:
+          type: string
+          nullable: true
+          maxLength: 50
+          description: 可选关联知识点，便于后续生成练习
+
+    ChatResponse:
+      type: object
+      properties:
+        chatId:
+          type: integer
+          format: int64
+        answer:
+          $ref: "#/components/schemas/AnswerStructure"
+        sources:
+          type: array
+          description: RAG 来源或课程资料来源
+          items:
+            type: string
+        fallback:
+          type: boolean
+          description: 是否为 AI 异常时的兜底回答
+        timestamp:
+          type: string
+          format: date-time
+
+    AnswerStructure:
+      type: object
+      required:
+        - definition
+        - principle
+        - example
+        - pitfalls
+      properties:
+        definition:
+          type: string
+          description: 概念定义
+        principle:
+          type: string
+          description: 原理解释
+        example:
+          type: string
+          description: C 语言代码示例
+        pitfalls:
+          type: array
+          description: 常见易错点
+          items:
+            type: string
+        rawText:
+          type: string
+          nullable: true
+          description: 模型输出解析失败时保存的原始文本
+
+    ChatHistoryItem:
+      type: object
+      properties:
+        chatId:
+          type: integer
+          format: int64
+        question:
+          type: string
+        answer:
+          $ref: "#/components/schemas/AnswerStructure"
+        sources:
+          type: array
+          items:
+            type: string
+        useRag:
+          type: boolean
+        fallback:
+          type: boolean
+        relatedTopic:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+
+    ChatHistoryPage:
+      allOf:
+        - $ref: "#/components/schemas/PageBase"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/ChatHistoryItem"
+
+    PracticeGenerateRequest:
+      type: object
+      required:
+        - topic
+        - difficulty
+        - count
+      properties:
+        topic:
+          type: string
+          minLength: 1
+          maxLength: 50
+          description: 知识点
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+        count:
+          type: integer
+          minimum: 1
+          maximum: 20
+          description: 生成题量
+        questionTypes:
+          type: array
+          description: 题型范围，为空则由后端按 topic 和 difficulty 自动选择
+          items:
+            $ref: "#/components/schemas/QuestionType"
+        useAi:
+          type: boolean
+          default: true
+          description: 是否调用 AI 生成题目，失败时可走规则兜底题库
+
+    PracticeGenerateResponse:
+      type: object
+      properties:
+        sessionId:
+          type: string
+          description: 本次出题会话编号
+        topic:
+          type: string
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+        questions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PracticeQuestion"
+
+    PracticeQuestion:
+      type: object
+      properties:
+        practiceId:
+          type: string
+          description: 练习题唯一编号
+        topic:
+          type: string
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+        questionType:
+          $ref: "#/components/schemas/QuestionType"
+        stem:
+          type: string
+          description: 题干
+        options:
+          type: array
+          description: 选择题选项，非选择题为空数组
+          items:
+            type: string
+        codeSnippet:
+          type: string
+          nullable: true
+          description: 代码阅读或纠错题代码片段
+        createdAt:
+          type: string
+          format: date-time
+
+    PracticeSubmitRequest:
+      type: object
+      required:
+        - practiceId
+        - answer
+      properties:
+        practiceId:
+          type: string
+          description: 练习题唯一编号
+        answer:
+          type: string
+          minLength: 1
+          maxLength: 4000
+          description: 用户答案
+
+    PracticeSubmitResponse:
+      type: object
+      properties:
+        submissionId:
+          type: integer
+          format: int64
+        practiceId:
+          type: string
+        isCorrect:
+          type: boolean
+          description: 是否正确。Java VO 可使用 correct 字段并通过 JsonProperty 输出 isCorrect。
+        score:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 100
+        reason:
+          type: string
+          description: 判题原因
+        improvement:
+          type: string
+          description: 改进建议
+        standardAnswer:
+          type: string
+          description: 标准答案或参考答案
+        weakPoints:
+          type: array
+          items:
+            type: string
+        submittedAt:
+          type: string
+          format: date-time
+
+    PracticeHistoryItem:
+      type: object
+      properties:
+        submissionId:
+          type: integer
+          format: int64
+        practiceId:
+          type: string
+        topic:
+          type: string
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+        questionType:
+          $ref: "#/components/schemas/QuestionType"
+        stem:
+          type: string
+        answer:
+          type: string
+        isCorrect:
+          type: boolean
+        score:
+          type: number
+          format: double
+        reason:
+          type: string
+        improvement:
+          type: string
+        submittedAt:
+          type: string
+          format: date-time
+
+    PracticeHistoryPage:
+      allOf:
+        - $ref: "#/components/schemas/PageBase"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/PracticeHistoryItem"
+
+    ProficiencyResponse:
+      type: object
+      properties:
+        overview:
+          $ref: "#/components/schemas/ProficiencyOverview"
+        records:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProficiencyRecord"
+
+    ProficiencyOverview:
+      type: object
+      properties:
+        correctRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        questionCount:
+          type: integer
+        correctCount:
+          type: integer
+        comprehensiveScore:
+          type: number
+          format: double
+          description: "建议公式：correctRate * 0.6 + min(questionCount / 50, 1.0) * 0.4，再换算为百分制"
+
+    ProficiencyRecord:
+      type: object
+      properties:
+        topic:
+          type: string
+        correctRate:
+          type: number
+          format: double
+          minimum: 0
+          maximum: 1
+        questionCount:
+          type: integer
+        correctCount:
+          type: integer
+        wrongCount:
+          type: integer
+        score:
+          type: number
+          format: double
+        level:
+          type: string
+          enum:
+            - WEAK
+            - NORMAL
+            - GOOD
+            - EXCELLENT
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProgressResponse:
+      type: object
+      properties:
+        totalQuestions:
+          type: integer
+        completedPracticeCount:
+          type: integer
+        weakTopics:
+          type: array
+          items:
+            $ref: "#/components/schemas/WeakPoint"
+        trend:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyTrend"
+        suggestions:
+          type: array
+          items:
+            type: string
+
+    PlanGenerateRequest:
+      type: object
+      required:
+        - days
+      properties:
+        days:
+          type: integer
+          minimum: 3
+          maximum: 7
+          description: 计划天数
+        focusTopics:
+          type: array
+          description: 可选重点知识点，为空则后端根据薄弱点自动生成
+          items:
+            type: string
+        mode:
+          $ref: "#/components/schemas/PlanMode"
+
+    PlanResponse:
+      type: object
+      properties:
+        planId:
+          type: integer
+          format: int64
+        version:
+          type: integer
+          description: 当前用户计划版本号
+        days:
+          type: integer
+        generatedBy:
+          $ref: "#/components/schemas/PlanMode"
+        summary:
+          type: string
+        weakTopics:
+          type: array
+          items:
+            type: string
+        dailyPlans:
+          type: array
+          items:
+            $ref: "#/components/schemas/DailyPlan"
+        createdAt:
+          type: string
+          format: date-time
+
+    DailyPlan:
+      type: object
+      properties:
+        dayIndex:
+          type: integer
+          minimum: 1
+        date:
+          type: string
+          format: date
+        title:
+          type: string
+        tasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlanTask"
+
+    PlanTask:
+      type: object
+      properties:
+        taskId:
+          type: string
+        type:
+          type: string
+          enum:
+            - CHAT_REVIEW
+            - PRACTICE
+            - SUMMARY
+        title:
+          type: string
+        topic:
+          type: string
+        difficulty:
+          $ref: "#/components/schemas/Difficulty"
+        targetCount:
+          type: integer
+        estimatedMinutes:
+          type: integer
+        completed:
+          type: boolean
+
+    PlanHistoryItem:
+      type: object
+      properties:
+        planId:
+          type: integer
+          format: int64
+        version:
+          type: integer
+        days:
+          type: integer
+        generatedBy:
+          $ref: "#/components/schemas/PlanMode"
+        summary:
+          type: string
+        weakTopics:
+          type: array
+          items:
+            type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    PlanHistoryPage:
+      allOf:
+        - $ref: "#/components/schemas/PageBase"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/PlanHistoryItem"
+
+    UnifiedHistoryItem:
+      type: object
+      properties:
+        historyId:
+          type: string
+        type:
+          $ref: "#/components/schemas/HistoryType"
+        title:
+          type: string
+        summary:
+          type: string
+        relatedId:
+          type: string
+        metadata:
+          type: object
+          description: 前端展示扩展信息
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+
+    UnifiedHistoryPage:
+      allOf:
+        - $ref: "#/components/schemas/PageBase"
+        - type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/UnifiedHistoryItem"
+
+    PageBase:
+      type: object
+      required:
+        - pageNo
+        - pageSize
+        - total
+      properties:
+        pageNo:
+          type: integer
+          example: 1
+        pageSize:
+          type: integer
+          example: 10
+        total:
+          type: integer
+          format: int64
+          example: 0
+
+    Difficulty:
+      type: string
+      enum:
+        - BASIC
+        - MEDIUM
+        - HARD
+      description: BASIC 基础，MEDIUM 中等，HARD 困难
+
+    QuestionType:
+      type: string
+      enum:
+        - CONCEPT
+        - SHORT_ANSWER
+        - CODE_READING
+        - DEBUGGING
+      description: CONCEPT 概念题，SHORT_ANSWER 简答题，CODE_READING 代码阅读题，DEBUGGING 纠错题
+
+    HistoryType:
+      type: string
+      enum:
+        - CHAT
+        - PRACTICE
+        - PLAN
+
+    PlanMode:
+      type: string
+      enum:
+        - AI
+        - RULE
+      default: AI
+
+    ErrorResponse:
+      allOf:
+        - $ref: "#/components/schemas/ApiResponseBase"
+        - type: object
+          properties:
+            data:
+              type: object
+              nullable: true
+              example: null

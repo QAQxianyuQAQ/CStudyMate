@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.cstudymate.dao.DashboardDao">
+
+    <resultMap id="DashboardTopicPracticeCountResultMap" type="com.cstudymate.vo.dashboard.DashboardTopicPracticeCountVo">
+        <result column="topic" property="topic"/>
+        <result column="practice_count" property="practiceCount"/>
+    </resultMap>
+
+    <select id="countStudyDays" resultType="int">
+        SELECT COUNT(1)
+        FROM (
+            SELECT DATE(ch.created_at) AS activity_date
+            FROM chat_history ch
+            WHERE ch.user_id = #{userId}
+              AND ch.deleted = 0
+            UNION
+            SELECT DATE(ps.created_at) AS activity_date
+            FROM practice_submissions ps
+            WHERE ps.user_id = #{userId}
+              AND ps.deleted = 0
+            UNION
+            SELECT DATE(sp.created_at) AS activity_date
+            FROM study_plans sp
+            WHERE sp.user_id = #{userId}
+              AND sp.deleted = 0
+        ) activity_days
+    </select>
+
+    <select id="selectTodayPracticeCounts" resultMap="DashboardTopicPracticeCountResultMap">
+        SELECT
+            pq.topic,
+            COUNT(1) AS practice_count
+        FROM practice_submissions ps
+        INNER JOIN practice_questions pq ON ps.practice_id = pq.practice_id
+        WHERE ps.user_id = #{userId}
+          AND ps.deleted = 0
+          AND pq.deleted = 0
+          AND ps.created_at &gt;= CURDATE()
+          AND ps.created_at &lt; DATE_ADD(CURDATE(), INTERVAL 1 DAY)
+        GROUP BY pq.topic
+    </select>
+
+</mapper>
